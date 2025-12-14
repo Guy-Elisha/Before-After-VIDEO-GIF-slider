@@ -35,8 +35,9 @@ class BeforeAfterGUI:
         self.line_color_g = tk.IntVar(value=255)
         self.line_color_b = tk.IntVar(value=255)
         self.reverse = tk.BooleanVar(value=True)
-        self.loop = tk.BooleanVar(value=True)
-        self.loop_count = tk.IntVar(value=3)
+        self.loop = tk.BooleanVar(value=False)
+        self.loop_count = tk.IntVar(value=1)
+        self.hold_frames = tk.IntVar(value=0)  # Pause at each end
         self.output_format = tk.StringVar(value="GIF")
 
         # Preview images
@@ -149,6 +150,11 @@ class BeforeAfterGUI:
 
         ttk.Label(frame, text="Loop count (video):").grid(row=2, column=4, sticky="w", padx=(20, 5), pady=(10, 0))
         ttk.Spinbox(frame, from_=1, to=20, textvariable=self.loop_count, width=8).grid(row=2, column=5, sticky="w", pady=(10, 0))
+
+        # Row 3: Hold frames (delay at endpoints)
+        ttk.Label(frame, text="Hold at ends:").grid(row=3, column=0, sticky="w", padx=(0, 5), pady=(10, 0))
+        ttk.Spinbox(frame, from_=0, to=30, textvariable=self.hold_frames, width=8).grid(row=3, column=1, sticky="w", pady=(10, 0))
+        ttk.Label(frame, text="(frames to pause at each end)").grid(row=3, column=2, columnspan=3, sticky="w", padx=(10, 0), pady=(10, 0))
 
     def setup_output(self, parent):
         frame = ttk.LabelFrame(parent, text="Output", padding="10")
@@ -351,9 +357,26 @@ class BeforeAfterGUI:
 
                 animation_frames.append(frame)
 
-            # Add reverse frames
+            hold_count = self.hold_frames.get()
+
+            # Add hold/pause at the end position (right side - after image fully shown)
+            if hold_count > 0:
+                last_frame = animation_frames[-1]
+                for _ in range(hold_count):
+                    animation_frames.append(last_frame)
+
+            # Add reverse frames (go back from right to left)
             if self.reverse.get():
-                animation_frames.extend(animation_frames[-2:0:-1])
+                first_frame = animation_frames[0]
+                # Add frames from second-to-last back to first (index 0)
+                num_original = frames_count
+                for i in range(num_original - 2, -1, -1):
+                    animation_frames.append(animation_frames[i])
+
+                # Add hold/pause at the start position (left side - before image fully shown)
+                if hold_count > 0:
+                    for _ in range(hold_count):
+                        animation_frames.append(first_frame)
 
             # Save based on format
             output_path = self.output_path.get()
